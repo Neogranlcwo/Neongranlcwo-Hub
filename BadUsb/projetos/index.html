@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BadUsb • Payloads Repository</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2128; --border:#30363d;
+    --text:#c9d1d9; --muted:#8b949e; --accent:#58a6ff; --accent2:#238636;
+    --danger:#f85149; --hover:#21262d; --mono:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+  /* ---------- Top bar ---------- */
+  header{
+    display:flex; align-items:center; gap:16px;
+    padding:10px 18px; background:var(--panel);
+    border-bottom:1px solid var(--border); flex-shrink:0;
+  }
+  header .brand{font-weight:700; font-size:16px; display:flex; align-items:center; gap:8px;}
+  header .brand span{color:var(--accent);}
+  nav.tabs{display:flex; gap:4px; margin-left:24px;}
+  nav.tabs button{
+    background:transparent; border:1px solid transparent; color:var(--muted);
+    padding:6px 14px; border-radius:6px; cursor:pointer; font-size:14px;
+  }
+  nav.tabs button:hover{background:var(--hover); color:var(--text);}
+  nav.tabs button.active{
+    background:var(--panel2); color:var(--text); border-color:var(--border);
+  }
+  .search-box{margin-left:auto; position:relative;}
+  .search-box input{
+    background:var(--bg); border:1px solid var(--border); color:var(--text);
+    padding:7px 12px 7px 32px; border-radius:6px; width:260px; font-size:13px;
+  }
+  .search-box input:focus{outline:none; border-color:var(--accent);}
+  .search-box::before{
+    content:'🔍'; position:absolute; left:10px; top:50%; transform:translateY(-50%);
+    font-size:12px; opacity:.6;
+  }
+  /* ---------- Layout ---------- */
+  .layout{display:flex; flex:1; min-height:0;}
+  aside.tree{
+    width:340px; background:var(--panel); border-right:1px solid var(--border);
+    overflow-y:auto; padding:10px 6px; flex-shrink:0;
+  }
+  main.content{
+    flex:1; overflow-y:auto; padding:24px 32px; min-width:0;
+  }
+  /* ---------- Tree ---------- */
+  .tree ul{list-style:none; margin:0; padding-left:14px;}
+  .tree > ul{padding-left:0;}
+  .tree li{margin:1px 0;}
+  .node{
+    display:flex; align-items:center; gap:6px; padding:4px 8px;
+    border-radius:5px; cursor:pointer; font-size:13px; user-select:none;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .node:hover{background:var(--hover);}
+  .node.selected{background:var(--panel2); color:var(--accent);}
+  .node .arrow{
+    width:14px; text-align:center; font-size:10px; color:var(--muted);
+    transition:transform .12s; flex-shrink:0;
+  }
+  .node .arrow.open{transform:rotate(90deg);}
+  .node .icon{flex-shrink:0;}
+  .node .name{overflow:hidden; text-overflow:ellipsis;}
+  .node.folder .name{color:var(--text);}
+  .node.file .name{color:var(--muted);}
+  .children{display:none;}
+  .children.open{display:block;}
+  .badge{
+    margin-left:auto; font-size:10px; background:var(--panel2);
+    border:1px solid var(--border); color:var(--muted);
+    padding:1px 6px; border-radius:10px; flex-shrink:0;
+  }
+  /* ---------- Content ---------- */
+  .crumb{font-size:13px; color:var(--muted); margin-bottom:14px; font-family:var(--mono);}
+  .crumb b{color:var(--text);}
+  .file-header{
+    display:flex; align-items:center; gap:12px; margin-bottom:18px;
+    flex-wrap:wrap;
+  }
+  .file-header h1{font-size:20px; margin:0; font-weight:600;}
+  .file-header .path{font-family:var(--mono); font-size:12px; color:var(--muted);}
+  .actions{display:flex; gap:8px; margin-left:auto;}
+  .btn{
+    background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    padding:7px 14px; border-radius:6px; cursor:pointer; font-size:13px;
+    display:inline-flex; align-items:center; gap:6px;
+  }
+  .btn:hover{background:var(--hover); border-color:var(--accent);}
+  .btn.primary{background:var(--accent2); border-color:var(--accent2); color:#fff;}
+  .btn.primary:hover{background:#2ea043;}
+  .btn.danger{color:var(--danger);}
+  .card{
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:8px; padding:18px 22px; margin-bottom:16px;
+  }
+  .card h2{font-size:15px; margin:0 0 10px; color:var(--accent);}
+  .card p{line-height:1.6; margin:0 0 10px;}
+  pre.code{
+    background:#0a0d12; border:1px solid var(--border); border-radius:6px;
+    padding:14px 16px; overflow-x:auto; font-family:var(--mono);
+    font-size:12.5px; line-height:1.55; color:#e6edf3; margin:0;
+    white-space:pre;
+  }
+  .empty{
+    text-align:center; color:var(--muted); padding:60px 20px; font-size:14px;
+  }
+  .empty .big{font-size:42px; display:block; margin-bottom:12px; opacity:.5;}
+  /* markdown básico */
+  .md h1,.md h2,.md h3{margin:18px 0 8px; color:var(--text);}
+  .md h1{font-size:20px;} .md h2{font-size:17px;} .md h3{font-size:15px;}
+  .md p{line-height:1.65; margin:0 0 10px; color:var(--text);}
+  .md code{background:#0a0d12; padding:2px 6px; border-radius:4px; font-family:var(--mono); font-size:12px;}
+  .md pre{background:#0a0d12; border:1px solid var(--border); border-radius:6px; padding:12px 14px; overflow-x:auto; font-family:var(--mono); font-size:12.5px;}
+  .md ul{padding-left:22px; line-height:1.7;}
+  .md a{color:var(--accent);}
+  .md hr{border:none; border-top:1px solid var(--border); margin:16px 0;}
+  /* toast */
+  .toast{
+    position:fixed; bottom:22px; right:22px; background:var(--panel2);
+    border:1px solid var(--accent); color:var(--text); padding:10px 16px;
+    border-radius:8px; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,.5);
+    opacity:0; transform:translateY(10px); transition:.25s; pointer-events:none; z-index:99;
+  }
+  .toast.show{opacity:1; transform:translateY(0);}
+  @media(max-width:720px){
+    body{overflow:auto;}
+    .layout{flex-direction:column;}
+    aside.tree{width:100%;max-height:38vh;border-right:0;border-bottom:1px solid var(--border);}
+    main.content{padding:18px 16px;}
+    .search-box input{width:min(48vw,260px);}
+  }
+  /* scrollbars */
+  ::-webkit-scrollbar{width:10px; height:10px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:#30363d; border-radius:5px;}
+  ::-webkit-scrollbar-thumb:hover{background:#484f58;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">📦 BadUsb <span>/ payloads</span></div>
+  <nav class="tabs" aria-label="Navegação">
+    <span style="color:var(--muted);font-size:13px">Consulta de pastas e nomes de arquivos</span>
+  </nav>
+  <div class="search-box">
+    <input id="search" type="text" placeholder="Filtrar pastas e arquivos...">
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="tree" id="tree"></aside>
+  <main class="content" id="content">
+    <div class="empty">
+      <span class="big">📂</span>
+      Selecione uma pasta ou arquivo para ver seu nome e caminho.
+    </div>
+  </main>
+</div>
+
+<script>
+/* ============================================================
+   1) ESTRUTURA DO REPOSITÓRIO (gerada a partir de 📦BadUsb.txt)
+   ============================================================ */
+const TREE = {
+  name:"payloads", type:"folder", children:[
+    {name:"badusb", type:"folder", children:[
+      {name:"NullSec-CloudHarvester", type:"folder", children:[
+        {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+      {name:"NullSec-LinuxRecon", type:"folder", children:[
+        {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+      {name:"NullSec-PersistPlant", type:"folder", children:[
+        {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]}
+    ]},
+    {name:"GNU-Linux", type:"folder", children:[
+      {name:"Execution", type:"folder", children:[
+        {name:"ChangeGitRemoteLink", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"ChangeMacAddress_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"ChangeNetworkConfiguration_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Defend_yourself_against_AtlasVPN_bugdoor", type:"folder", children:[
+          {name:"1.png", type:"file"}, {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Edit_The_Default_Real_App_With_An_Arbitrary", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"},
+          {name:"[EXAMPLE]arbitrary_file.desktop", type:"file"},
+          {name:"[EXAMPLE]original_desktop_file.desktop", type:"file"}]},
+        {name:"EncryptAllDocuments_Linux", type:"folder", children:[
+          {name:"EncryptAllDocumentsScript.py", type:"file"},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"ExploitingAnExecutableFile", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.sh", type:"file"}]},
+        {name:"Persistent_Keylogger-Telegram_Based", type:"folder", children:[
+          {name:"connection.py", type:"file"}, {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"SendEmailThroughThunderbird", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"SetArbitraryVPN_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Set_An_Arbitrary_And_Persistent_Tor_Circuit", type:"folder", children:[
+          {name:"assets", type:"folder", children:[{name:"1.gif", type:"file"}]},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Telegram_Persistent_Connection_Linux", type:"folder", children:[
+          {name:"connection.py", type:"file"}, {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Telegram_Persistent_Reverse_Shell_Linux", type:"folder", children:[
+          {name:"connection.py", type:"file"}, {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]}
+      ]},
+      {name:"Exfiltration", type:"folder", children:[
+        {name:"ExfiltrateDocumentsFolder_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"Send_Zip_To_Dropbox.sh", type:"file"}]},
+        {name:"ExfiltrateEmailAndPasswordByPhising_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"ExfiltrateLogFiles_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"ExfiltrateNetworkConfiguration_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"ExfiltrateNetworkTraffic_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.sh", type:"file"}]},
+        {name:"ExfiltratePhotosThroughShell", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.sh", type:"file"}]},
+        {name:"ExfiltrateProcessInfo_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"ExfiltrateSudoPasswordByPhising_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"ExfiltrateWiFiPasswords_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.sh", type:"file"}]}
+      ]},
+      {name:"Incident_Response", type:"folder", children:[
+        {name:"Auto-Check_Cisco_IOS_XE_Backdoor_based_on_CVE-2023-20198_and_CVE", type:"folder", children:[
+          {name:"assets", type:"folder", children:[{name:"1.png", type:"file"}]},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.sh", type:"file"}]},
+        {name:"Exploit_Citrix_NetScaler_ADC_and_Gateway_through_CVE-2023-4966", type:"folder", children:[
+          {name:"assets", type:"folder", children:[{name:"1.png", type:"file"}]},
+          {name:"lin-payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.sh", type:"file"}]},
+        {name:"Linux_Forensic_Triage_Collector", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Linux_IOC_Scanner", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Linux_Persistence_Hunter", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]}
+      ]},
+      {name:"Phishing", type:"folder", children:[
+        {name:"StandardPhishingAttack_Linux", type:"folder", children:[
+          {name:"login.html", type:"file"}, {name:"payload.txt", type:"file"},
+          {name:"README.md", type:"file"}, {name:"script.js", type:"file"}]},
+        {name:"StandardPhishingPayloadUsingKdialog_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]}
+      ]},
+      {name:"Prank", type:"folder", children:[
+        {name:"ChangeDesktopWallpaper_LinuxKDE", type:"folder", children:[
+          {name:"payloads.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Change_The_App_That_Will_Be_Runned", type:"folder", children:[
+          {name:"Change_The_App_That_Will_Be_Runned.gif", type:"file"},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"SendTelegramMessages_Linux", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"This_damn_shell_doesn_t_work___so_sad!-KALI", type:"folder", children:[
+          {name:"1.gif", type:"file"}, {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"This_damn_shell_doesn_t_work___so_sad!-LINUX", type:"folder", children:[
+          {name:"1.gif", type:"file"}, {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]}
+      ]}
+    ]},
+    {name:"iOS", type:"folder", children:[
+      {name:"Execution", type:"folder", children:[
+        {name:"Text_Someone_Message_With_iPhone-by_bst04", type:"folder", children:[
+          {name:"README.md", type:"file"}, {name:"Text_Someone_Message_With_iPhone.txt", type:"file"}]}
+      ]},
+      {name:"Prank", type:"folder", children:[
+        {name:"Call_Someone_With_An_iPhone", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Delete_A_Reminder_With_An_iPhone", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Edit_A_Reminder_With_An_iPhone", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Play_A_Song_With_An_iPhone", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]}
+      ]},
+      {name:"README.md", type:"file"}
+    ]},
+    {name:"MacOS", type:"folder", children:[
+      {name:"Execution", type:"folder", children:[
+        {name:"IPLogger-Discord_Webhook-by_bst04", type:"folder", children:[
+          {name:"IPLogger-Discord_Webhook-by_bst04.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"SetVolumeMax-MacOS", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]}
+      ]},
+      {name:"README.md", type:"file"}
+    ]},
+    {name:"Windows", type:"folder", children:[
+      {name:"Credentials", type:"folder", children:[
+        {name:"Defend_yourself_from_CVE-2023-23397", type:"folder", children:[
+          {name:"docs", type:"folder", children:[
+            {name:"1.png", type:"file"}, {name:"2.png", type:"file"}, {name:"3.png", type:"file"}]},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"WiFiPasswords_Windows", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"},
+          {name:"Windows-Passwords-ENG.ps1", type:"file"},
+          {name:"Windows-Passwords-ITA.ps1", type:"file"},
+          {name:"Windows-Passwords-Multilang.ps1", type:"file"}]}
+      ]},
+      {name:"Execution", type:"folder", children:[
+        {name:"Add_An_Excepiton_To_Avast_Antivirus", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"ChangeGitRemoteLink", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Change_the_password_of_the_windows_user", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Change_Windows_User_Name", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"CheckBattery-by_bst04", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"readme.md", type:"file"}]},
+        {name:"CloseAllApplications_Windows", type:"folder", children:[
+          {name:"close_all_app.ps1", type:"file"}, {name:"payload.txt", type:"file"},
+          {name:"README.md", type:"file"}, {name:"script.py", type:"file"}]},
+        {name:"Immediate_Shutdown-By_NexusWannaBe", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Install_And_Run_Any_Arbitrary_Executable-No_Internet_And_Root_Needed", type:"folder", children:[
+          {name:"assets", type:"folder", children:[
+            {name:"build", type:"folder", children:[
+              {name:"example", type:"folder", children:[
+                {name:"localpycs", type:"folder", children:[
+                  {name:"pyimod01_archive.pyc", type:"file"},
+                  {name:"pyimod02_importers.pyc", type:"file"},
+                  {name:"pyimod03_ctypes.pyc", type:"file"},
+                  {name:"pyimod04_pywin32.pyc", type:"file"},
+                  {name:"struct.pyc", type:"file"}]},
+                {name:"Analysis-00.toc", type:"file"}, {name:"base_library.zip", type:"file"},
+                {name:"example.exe.manifest", type:"file"}, {name:"example.pkg", type:"file"},
+                {name:"EXE-00.toc", type:"file"}, {name:"PKG-00.toc", type:"file"},
+                {name:"PYZ-00.pyz", type:"file"}, {name:"PYZ-00.toc", type:"file"},
+                {name:"warn-example.txt", type:"file"}, {name:"xref-example.html", type:"file"}]},
+              {name:"dist", type:"folder", children:[{name:"example.exe", type:"file"}]},
+              {name:"convert_to_hex.py", type:"file"}, {name:"example.exe", type:"file"},
+              {name:"example.hex", type:"file"}, {name:"example.py", type:"file"},
+              {name:"example.spec", type:"file"}, {name:"README.md", type:"file"}]},
+            {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]}
+        ]},
+        {name:"Install_Any_Arbitrary_VSCode_Extension", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Install_Official_VSCode_Extension", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Make_Windows_performant_(but_ugly_and_boring)", type:"folder", children:[
+          {name:"Make_Windows_performant_but_ugly_and_boring.gif", type:"file"},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"SendEmailThroughThunderbird", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Send_Messages_In_Discord_Channel-Server", type:"folder", children:[
+          {name:"assets", type:"folder", children:[{name:"1.png", type:"file"}, {name:"2.png", type:"file"}]},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Set_An_Arbitrary_And_Persistent_Tor_Circuit", type:"folder", children:[
+          {name:"assets", type:"folder", children:[{name:"1.gif", type:"file"}]},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Set_An_Arbitrary_DNS-IPv4_version", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Set_Tor_Bridge", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Shutdown_After_1_Minute-By_NexusWannaBe", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Starting_a_PowerShell_with_administrator_permissions_in_Windows", type:"folder", children:[
+          {name:"docs", type:"folder", children:[
+            {name:"1.png", type:"file"}, {name:"2.png", type:"file"}, {name:"3.png", type:"file"}]},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Stop_A_Single_Process_In_Windows", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"UninstallSignal", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Uninstall_A_Specific_App_On_Windows_Through_Control_Panel", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]}
+      ]},
+      {name:"Exfiltration", type:"folder", children:[
+        {name:"Create_And_Exfiltrate_A_Webhook_Of_Discord", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"ExfiltrateComputerScreenshots", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.py", type:"file"}]},
+        {name:"ExfiltrateProcessInfo_Windows", type:"folder", children:[
+          {name:"ExfiltrateProcessInfo.ps1", type:"file"},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Exfiltrates_the_entire_database_of_the_Notion_client", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Exfiltrate_Windows_Product_Key", type:"folder", children:[
+          {name:"assets", type:"folder", children:[{name:"1.png", type:"file"}]},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Exports_all_the_links_of_the_downloads", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Export_all_saved_certificates_with_Adobe_Reader", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Export_Cookies_From_Firefox", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.ps1", type:"file"}]},
+        {name:"Netstat_Windows", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"Windows-netstat.ps1", type:"file"}]},
+        {name:"ProtonVPNConfigFile_Windows", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"ProtonVPN-config.ps1", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Save_Your_Thunderbird_Settings", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Tree_structure_of_the_operating_system", type:"folder", children:[
+          {name:"1.png", type:"file"}, {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]}
+      ]},
+      {name:"Incident_Response", type:"folder", children:[
+        {name:"Defend_yourself_against_CVE-2023-36884_Office_and_Windows_HTML_Remote_Code_Execution_Vulnerability", type:"folder", children:[
+          {name:"docs", type:"folder", children:[
+            {name:"1.png", type:"file"}, {name:"2.png", type:"file"}, {name:"3.png", type:"file"}]},
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Exploit_Citrix_NetScaler_ADC_and_Gateway_through_CVE-2023-4966", type:"folder", children:[
+          {name:"assets", type:"folder", children:[{name:"1.png", type:"file"}]},
+          {name:"README.md", type:"file"}, {name:"win-payload.txt", type:"file"}]}
+      ]},
+      {name:"Prank", type:"folder", children:[
+        {name:"AlienMessageFromComputer", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.py", type:"file"}]},
+        {name:"ChangeWallpaperWithScreenshot", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.py", type:"file"}]},
+        {name:"Change_Github_Profile_Settings", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"ContinuousPrintInTerminal", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.py", type:"file"}]},
+        {name:"Follow_Someone_On_Instagram", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Full-ScreenBannerJoke", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.py", type:"file"}]},
+        {name:"NeverGonnaGiveYouUp_Windows", type:"folder", children:[
+          {name:"js.zip", type:"file"}, {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"PlayASongThroughSpotify", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Pranh(ex)", type:"folder", children:[
+          {name:"assets", type:"folder", children:[
+            {name:"transformation", type:"folder", children:[
+              {name:"build", type:"folder", children:[
+                {name:"pranh(ex)", type:"folder", children:[
+                  {name:"localpycs", type:"folder", children:[
+                    {name:"pyimod01_archive.pyc", type:"file"},
+                    {name:"pyimod02_importers.pyc", type:"file"},
+                    {name:"pyimod03_ctypes.pyc", type:"file"},
+                    {name:"pyimod04_pywin32.pyc", type:"file"},
+                    {name:"struct.pyc", type:"file"}]},
+                  {name:"Analysis-00.toc", type:"file"}, {name:"base_library.zip", type:"file"},
+                  {name:"EXE-00.toc", type:"file"}, {name:"PKG-00.toc", type:"file"},
+                  {name:"pranh(ex).exe.manifest", type:"file"}, {name:"pranh(ex).pkg", type:"file"},
+                  {name:"PYZ-00.pyz", type:"file"}, {name:"PYZ-00.toc", type:"file"},
+                  {name:"warn-pranh(ex).txt", type:"file"}, {name:"xref-pranh(ex).html", type:"file"}]},
+                {name:"dist", type:"folder", children:[{name:"pranh(ex).exe", type:"file"}]},
+                {name:"pranh(ex).spec", type:"file"}]},
+              {name:"1.gif", type:"file"}, {name:"hexfile.txt", type:"file"},
+              {name:"pranh(ex).exe", type:"file"}, {name:"pranh(ex).py", type:"file"}]},
+            {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]}
+        ]},
+        {name:"Prank_In_The_Middle_Thunderbird", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"SendMessagesInTeams", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"SendSignalMessages_Windows", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}]},
+        {name:"Spam_Terminals-by_bst04", type:"folder", children:[
+          {name:"README.md", type:"file"}, {name:"Spam_Terminals.txt", type:"file"}]},
+        {name:"The_Mouse_Moves_By_Itself", type:"folder", children:[
+          {name:"payload.txt", type:"file"}, {name:"README.md", type:"file"}, {name:"script.py", type:"file"}]},
+        {name:"Try_To_Catch_Me", type:"folder", children:[
+          {name:"example.gif", type:"file"}, {name:"payload.txt", type:"file"},
+          {name:"README.md", type:"file"}, {name:"script.py", type:"file"}]}
+      ]},
+      {name:"README.md", type:"file"}
+    ]}
+  ]
+};
+
+/* ============================================================
+   3) RENDERIZAÇÃO DA ÁRVORE
+   ============================================================ */
+const treeEl = document.getElementById('tree');
+
+function iconFor(node){
+  if(node.type === 'folder') return '📁';
+  const n = node.name.toLowerCase();
+  if(/\.md$/.test(n)) return '📄';
+  if(/\.(txt|sh|py|ps1|js|html|css|json|hex|spec|toc|pyz|zip|exe|pkg)$/.test(n)) return '📜';
+  if(/\.(png|gif|jpg|jpeg)$/.test(n)) return '🖼️';
+  if(/\.pyc$/.test(n)) return '⚙️';
+  return '📄';
+}
+
+function renderTree(node, parentPath){
+  const li = document.createElement('li');
+  const nodeEl = document.createElement('div');
+  nodeEl.className = 'node ' + (node.type === 'folder' ? 'folder' : 'file');
+
+  const arrow = document.createElement('span');
+  arrow.className = 'arrow' + (node.type === 'folder' && !parentPath ? ' open' : '');
+  arrow.textContent = node.type === 'folder' ? '▶' : '';
+  if(node.type === 'folder' && !parentPath) arrow.classList.add('open');
+
+  const icon = document.createElement('span');
+  icon.className = 'icon';
+  icon.textContent = iconFor(node);
+
+  const name = document.createElement('span');
+  name.className = 'name';
+  name.textContent = node.name;
+
+  nodeEl.appendChild(arrow);
+  nodeEl.appendChild(icon);
+  nodeEl.appendChild(name);
+
+  const fullPath = parentPath ? parentPath + '/' + node.name : node.name;
+
+  if(node.type === 'folder'){
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = countFiles(node);
+    nodeEl.appendChild(badge);
+
+    const childrenEl = document.createElement('ul');
+    childrenEl.className = 'children' + (!parentPath ? ' open' : '');
+
+    node.children.forEach(child => childrenEl.appendChild(renderTree(child, fullPath)));
+
+    nodeEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      childrenEl.classList.toggle('open');
+      arrow.classList.toggle('open');
+      document.querySelectorAll('.node.selected').forEach(el => el.classList.remove('selected'));
+      nodeEl.classList.add('selected');
+      showEntry(fullPath, node.type, countFiles(node));
+    });
+
+    li.appendChild(nodeEl);
+    li.appendChild(childrenEl);
+  } else {
+    nodeEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      document.querySelectorAll('.node.selected').forEach(el => el.classList.remove('selected'));
+      nodeEl.classList.add('selected');
+      showEntry(fullPath, node.type, 1);
+    });
+    li.appendChild(nodeEl);
+  }
+  return li;
+}
+
+function countFiles(node){
+  if(node.type === 'file') return 1;
+  let n = 0;
+  (node.children || []).forEach(c => n += countFiles(c));
+  return n;
+}
+
+function renderRoot(){
+  treeEl.innerHTML = '';
+  const ul = document.createElement('ul');
+  const li = renderTree(TREE, '');
+  ul.appendChild(li);
+  treeEl.appendChild(ul);
+}
+
+/* ============================================================
+   4) PAINEL DE METADADOS
+   ============================================================ */
+const contentEl = document.getElementById('content');
+
+function showEntry(path, type, fileCount){
+  const name = path.split('/').pop();
+  const relativePath = path.split('/').slice(1).join('/');
+  contentEl.replaceChildren();
+
+  const crumb = document.createElement('div');
+  crumb.className = 'crumb';
+  crumb.textContent = ['BadUsb', 'payloads', ...relativePath.split('/').filter(Boolean)].join(' / ');
+  contentEl.appendChild(crumb);
+
+  const header = document.createElement('div');
+  header.className = 'file-header';
+  const heading = document.createElement('h1');
+  heading.textContent = name;
+  const pathLabel = document.createElement('span');
+  pathLabel.className = 'path';
+  pathLabel.textContent = relativePath ? `payloads/${relativePath}` : 'payloads';
+  header.append(heading, pathLabel);
+  contentEl.appendChild(header);
+
+  const card = document.createElement('div');
+  card.className = 'card';
+  const title = document.createElement('h2');
+  title.textContent = type === 'folder' ? 'Pasta' : 'Arquivo';
+  const details = document.createElement('p');
+  details.textContent = type === 'folder'
+    ? `${fileCount} arquivos nesta pasta e em suas subpastas.`
+    : 'O conteúdo do arquivo não é exibido neste modo de consulta.';
+  card.append(title, details);
+  contentEl.appendChild(card);
+}
+
+/* ============================================================
+   6) BUSCA / FILTRO
+   ============================================================ */
+const searchInput = document.getElementById('search');
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.trim().toLowerCase();
+  document.querySelectorAll('.tree .node').forEach(el => {
+    const name = el.querySelector('.name').textContent.toLowerCase();
+    const isFolder = el.classList.contains('folder');
+    const li = el.parentElement;
+    const childrenUl = li.querySelector(':scope > ul.children');
+    if(!q){
+      el.style.display = '';
+      if(childrenUl) childrenUl.style.display = '';
+      return;
+    }
+    const matches = name.includes(q);
+    const childMatches = childrenUl && childrenUl.querySelector('.node:not([style*="display: none"])');
+    if(matches || childMatches){
+      el.style.display = '';
+      if(childrenUl) childrenUl.style.display = 'block';
+      if(isFolder){
+        const arrow = el.querySelector('.arrow');
+        if(arrow) arrow.classList.add('open');
+      }
+    } else {
+      el.style.display = 'none';
+      if(childrenUl) childrenUl.style.display = 'none';
+    }
+  });
+});
+
+/* Render the directory tree once the page is ready. */
+renderRoot();
+</script>
+</body>
+</html>
